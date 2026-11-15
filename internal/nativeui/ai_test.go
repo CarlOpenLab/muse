@@ -366,7 +366,7 @@ func TestAIServiceMagpiePreset(t *testing.T) {
 	a := New()
 	a.openSettings()
 	a.settingsTab = 2
-	tt := ui.NewTester(a.View, 1200, 800)
+	tt := ui.NewTester(a.settingsWindowView, settingsWinW, settingsWinH)
 	tt.Frame()
 	if !tt.HasText("Magpie 本地网关") {
 		t.Fatalf("provider switch missing; texts=%q", tt.Texts())
@@ -691,7 +691,7 @@ func TestAgentToolsSettingsToggles(t *testing.T) {
 	a := New()
 	a.openSettings()
 	a.settingsTab = 2
-	tt := ui.NewTester(a.View, 1200, 800)
+	tt := ui.NewTester(a.settingsWindowView, settingsWinW, settingsWinH)
 	tt.Frame()
 	// 能力组在模型页末尾，先滚动到它
 	tt.Scroll(600, 400, 0, 600)

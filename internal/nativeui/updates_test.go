@@ -53,7 +53,7 @@ func newUpdateTestApp(t *testing.T) (*App, *fakeUpdates) {
 // 菜单里点，偏好也改不了。
 func TestUpdateSettingsPageShowsVersionAndControls(t *testing.T) {
 	a, _ := newUpdateTestApp(t)
-	tt := ui.NewTester(a.View, 1200, 800)
+	tt := ui.NewTester(a.settingsWindowView, settingsWinW, settingsWinH)
 	tt.Frame()
 	if err := tt.Click("应用更新"); err != nil {
 		t.Fatalf("open update settings: %v", err)
@@ -69,7 +69,7 @@ func TestUpdateSettingsPageShowsVersionAndControls(t *testing.T) {
 
 func TestUpdateTogglesCallTheController(t *testing.T) {
 	a, fake := newUpdateTestApp(t)
-	tt := ui.NewTester(a.View, 1200, 800)
+	tt := ui.NewTester(a.settingsWindowView, settingsWinW, settingsWinH)
 	tt.Frame()
 	if err := tt.Click("应用更新"); err != nil {
 		t.Fatalf("open update settings: %v", err)
@@ -95,7 +95,7 @@ func TestUpdateTogglesCallTheController(t *testing.T) {
 
 func TestCheckForUpdatesButton(t *testing.T) {
 	a, fake := newUpdateTestApp(t)
-	tt := ui.NewTester(a.View, 1200, 800)
+	tt := ui.NewTester(a.settingsWindowView, settingsWinW, settingsWinH)
 	tt.Frame()
 	if err := tt.Click("应用更新"); err != nil {
 		t.Fatalf("open update settings: %v", err)
@@ -115,7 +115,7 @@ func TestCheckForUpdatesButton(t *testing.T) {
 func TestUpdateSettingsExplainsWhenDisabled(t *testing.T) {
 	a, fake := newUpdateTestApp(t)
 	fake.prefs.Enabled = false
-	tt := ui.NewTester(a.View, 1200, 800)
+	tt := ui.NewTester(a.settingsWindowView, settingsWinW, settingsWinH)
 	tt.Frame()
 	if err := tt.Click("应用更新"); err != nil {
 		t.Fatalf("open update settings: %v", err)

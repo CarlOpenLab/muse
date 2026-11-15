@@ -188,9 +188,14 @@ type App struct {
 	// settings
 	settingsOpen bool
 	settingsTab  int
-	settingsDrag ui.Point
-	fontSize     float64
-	lineHeight   float64
+	// settingsWin is the settings window itself: settings are a window of
+	// their own now, a child of the main window that the system drags — the
+	// way Gloss's settings window and term-fleet's are. nil until the first
+	// open and nil again once the system's close destroyed it; headless tests
+	// never see one.
+	settingsWin *mygo.Window
+	fontSize    float64
+	lineHeight  float64
 	// revealMarkdownInFinder 是 revealCurrentMarkdown 探出去的那道口子：默认
 	// 是 nil，也就是真的去 Finder 里显示。测试替掉它，才能断言「揭示的是哪个
 	// 文件」而不真的弹一个 Finder 窗口。
@@ -284,6 +289,10 @@ type App struct {
 	renameValue string
 	renameExt   string
 	renameError string
+	// renameWin is the rename dialog's own little window, like term-fleet's
+	// reach dialog: nil in headless tests, nil again after the system's close
+	// destroyed it.
+	renameWin *mygo.Window
 }
 
 // New returns the app on an empty untitled document, with the panel on files.
@@ -347,8 +356,6 @@ func (a *App) View(c *ui.Context) {
 	})
 
 	a.windowControls(c)
-	a.settingsDialog(c)
-	a.renameDialog(c)
 	a.quickOpenDialog(c)
 	a.commandPaletteDialog(c)
 }
@@ -1631,84 +1638,192 @@ func uniquePath(dir, base, ext string) string {
 // ---------------------------------------------------------------------------
 // Settings
 
-func (a *App) settingsDialog(c *ui.Context) {
+// settingsWinSize is the settings window's own size. It no longer takes the
+// main window's: a window of its own is as big as the forms need, and the
+// person sizes it after that.
+const (
+	settingsWinW    = 820
+	settingsWinH    = 620
+	settingsWinMinW = 720
+	settingsWinMinH = 460
+)
+
+// ensureSettingsWindow creates the settings window when there is none: the
+// first open, and again after the system's close destroyed it. It is a child
+// of the main window, framed exactly as the main window is — the same hidden
+// title bar, the same per-platform controls — so the two windows read as one
+// app. term-fleet's settings window and Gloss's are the shape this follows;
+// the lesson both paid for is that the frame options must be copied whole,
+// not half, and that every way out of settings funnels into one answer.
+func (a *App) ensureSettingsWindow() {
+	if a.settingsWin != nil || a.win == nil || a.win.IsDestroyed() {
+		return
+	}
+	win := mygo.NewWindow(mygo.WindowOptions{
+		Title:                "设置",
+		Parent:               a.win,
+		Width:                settingsWinW,
+		Height:               settingsWinH,
+		MinWidth:             settingsWinMinW,
+		MinHeight:            settingsWinMinH,
+		BackgroundColor:      "light-dark(#f5f5f5, #1a1a1a)",
+		Transparent:          true,
+		Vibrancy:             cardVibrancy(a.cardBlur()),
+		TitleBarStyle:        mygo.TitleBarHidden,
+		TitleBarHeight:       44,
+		TrafficLightPosition: &mygo.Point{X: 20, Y: 23},
+		HideWindowButtons:    controlsAtRight,
+		Content:              ui.View(a.settingsWindowView),
+	})
+	win.OnClosed(func() {
+		a.settingsWin = nil
+		// The system's close is closing settings. The ways out of settings
+		// must funnel into one answer, or the state outlives its window.
+		if a.settingsOpen {
+			a.settingsOpen = false
+			a.invalidate()
+		}
+	})
+	// The maximize control's drawing follows the window's state, and the
+	// state can change from outside the view (a double click on the header).
+	win.OnMaximize(a.invalidate)
+	win.OnUnmaximize(a.invalidate)
+	a.settingsWin = win
+}
+
+// showSettingsWindow asks the settings window on screen. Tests run without
+// real windows, and a nil one skips all of it.
+func (a *App) showSettingsWindow() {
+	a.ensureSettingsWindow()
+	if a.settingsWin != nil {
+		a.settingsWin.Show()
+		a.settingsWin.Focus()
+	}
+}
+
+// hideSettingsWindow puts the settings window away without destroying it: it
+// comes back where it was, at the size it was.
+func (a *App) hideSettingsWindow() {
+	if a.settingsWin != nil {
+		a.settingsWin.Hide()
+	}
+}
+
+// closeSettings puts settings away. Every way out funnels here — the header's
+// ✕, Escape, the system's close through its own OnClosed — because paths that
+// do not meet turn into a window that is gone while the state stays.
+func (a *App) closeSettings() {
+	if !a.settingsOpen {
+		return
+	}
+	a.settingsOpen = false
+	// The window hides after this frame, not in the middle of building it.
+	if a.win != nil {
+		a.win.Update(a.hideSettingsWindow)
+	}
+	a.invalidate()
+}
+
+// settingsWindowView is the settings window's whole view: framed as the main
+// window is, the header drags the window itself and yields to the system's
+// controls, and the pages keep their navigation and cards. The window is the
+// settings surface — no wash over the page behind, because there is no page
+// under it at all.
+func (a *App) settingsWindowView(c *ui.Context) {
+	if !a.settingsOpen {
+		return
+	}
+	if c.Shortcut(0, ui.KeyEscape) {
+		a.closeSettings()
+		return
+	}
 	t := c.Theme()
-	w, h := c.Size()
-	panelW := min(820, w-64)
-	panelH := min(620, h-64)
-	maxX := (w-panelW)/2 - 12
-	maxY := (h-panelH)/2 - 12
-	bounds := ui.Rect{X: -maxX, Y: -maxY, W: 2 * maxX, H: 2 * maxY}
-	ui.DialogBase(c, &a.settingsOpen, func(backdrop, panel ui.Element) {
-		// term-fleet's settings is a floating window, not a sheet: the page
-		// behind stays visible while it is open.
-		backdrop.Background(ui.Transparent)
-		panel.Width(panelW).Height(panelH).Radius(14).Clip().
-			Background(t.Surface).Border(1, t.Border).
-			Shadow(0, 18, 50, 0, ui.RGBA(0, 0, 0, 0.28)).
-			Draggable(&a.settingsDrag, ui.DraggableOptions{Bounds: &bounds, Rigid: true}).
-			Children(func() {
-				ui.Row(c).Height(44).Shrink(0).Padding(0, 10, 0, 16).Gap(10).Children(func() {
-					ui.Text(c, "设置").FontSize(14).FontWeight(600)
-					ui.Text(c, "更改会立即生效").FontSize(11.5).TextColor(t.TextMuted)
-					ui.Spacer(c)
-					a.smallIcon(c, iconClose, "关闭设置", func() { a.settingsOpen = false })
-				})
-				ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-					// Left navigation, 184px.
-					ui.Column(c).Width(184).Shrink(0).FillHeight().Padding(0, 8, 8, 4).Gap(2).Children(func() {
-						ui.Text(c, "外观").FontSize(11).FontWeight(600).TextColor(t.TextMuted).Padding(10, 10, 4, 10)
-						a.settingsNavItem(c, "主题", 0)
-						a.settingsNavItem(c, "排版", 1)
-						a.settingsNavItem(c, "模型", 2)
-						ui.Text(c, "应用").FontSize(11).FontWeight(600).TextColor(t.TextMuted).Padding(10, 10, 4, 10)
-						a.settingsNavItem(c, "应用更新", 3)
+	// 材料与主窗口同一套：acrylic 在视图没画背景的地方透出来，不支持的
+	// 平台画不透明的底色。
+	if c.Vibrancy() {
+		c.Root().Background(ui.Transparent)
+	} else {
+		c.Root().Background(a.windowBG())
+	}
+	// The header is the window's title bar: it drags the window itself, its
+	// left end yields to macOS's traffic lights (c.TitleBar reports the room),
+	// and its right end carries the window's own controls on Windows and
+	// Linux. Copying the main window's frame whole — not half — is the lesson
+	// Gloss's settings window paid for.
+	bar := c.TitleBar()
+	var padRight float32 = 16
+	hasControls := controlsAtRight && a.settingsWin != nil
+	if hasControls {
+		padRight += windowButtonsRoom
+	}
+	ui.Column(c).Fill().Children(func() {
+		ui.Row(c).Height(44).Shrink(0).Padding(0, padRight, 0, max(16, bar.Left)).Gap(10).
+			AlignItems(ui.Center).Cursor(ui.CursorGrab).DragWindow().Children(func() {
+			ui.Text(c, "设置").FontSize(14).FontWeight(600)
+			ui.Text(c, "更改会立即生效").FontSize(11.5).TextColor(t.TextMuted)
+			ui.Spacer(c)
+			if hasControls {
+				windowButtonControls(c, a.settingsWin)
+			} else {
+				// No frame to hang the window's own controls on — the headless
+				// tests' case — where the ✕ stays the way out.
+				a.smallIcon(c, iconClose, "关闭设置", func() { a.closeSettings() })
+			}
+		})
+		ui.Row(c).Fill().MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+			// Left navigation, 184px.
+			ui.Column(c).Width(184).Shrink(0).FillHeight().Padding(0, 8, 8, 4).Gap(2).Children(func() {
+				ui.Text(c, "外观").FontSize(11).FontWeight(600).TextColor(t.TextMuted).Padding(10, 10, 4, 10)
+				a.settingsNavItem(c, "主题", 0)
+				a.settingsNavItem(c, "排版", 1)
+				a.settingsNavItem(c, "模型", 2)
+				ui.Text(c, "应用").FontSize(11).FontWeight(600).TextColor(t.TextMuted).Padding(10, 10, 4, 10)
+				a.settingsNavItem(c, "应用更新", 3)
+			})
+			// Right content card, with its own 44px page header.
+			ui.Column(c).Grow(1).MinWidth(0).FillHeight().Padding(0, 8, 8, 8).Children(func() {
+				card := ui.Column(c).FillWidth().FillHeight().Radius(14).Clip().
+					Background(t.Surface).Border(1, t.Border)
+				card.Children(func() {
+					title := "主题"
+					switch a.settingsTab {
+					case 1:
+						title = "排版"
+					case 2:
+						title = "模型"
+					case 3:
+						title = "应用更新"
+					}
+					ui.Row(c).Height(44).Shrink(0).Padding(0, 18).AlignItems(ui.Center).
+						BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
+						ui.Text(c, title).FontSize(15).FontWeight(650)
 					})
-					// Right content card, with its own 44px page header.
-					ui.Column(c).Grow(1).MinWidth(0).FillHeight().Padding(0, 8, 8, 8).Children(func() {
-						card := ui.Column(c).FillWidth().FillHeight().Radius(14).Clip().
-							Background(t.Background).Border(1, t.Border)
-						card.Children(func() {
-							title := "主题"
+					ui.Scroll(c).Fill().Children(func() {
+						ui.Column(c).FillWidth().Padding(18).Gap(18).Children(func() {
 							switch a.settingsTab {
+							case 0:
+								a.appearanceSettings(c)
 							case 1:
-								title = "排版"
+								a.typographySettings(c)
 							case 2:
-								title = "模型"
-							case 3:
-								title = "应用更新"
+								a.modelSettings(c)
+							default:
+								a.updateSettings(c)
 							}
-							ui.Row(c).Height(44).Shrink(0).Padding(0, 18).AlignItems(ui.Center).
-								BorderWidth(0, 0, 1, 0).BorderColor(t.Border).Children(func() {
-								ui.Text(c, title).FontSize(15).FontWeight(650)
-							})
-							ui.Scroll(c).Fill().Children(func() {
-								ui.Column(c).FillWidth().Padding(18).Gap(18).Children(func() {
-									switch a.settingsTab {
-									case 0:
-										a.appearanceSettings(c)
-									case 1:
-										a.typographySettings(c)
-									case 2:
-										a.modelSettings(c)
-									default:
-										a.updateSettings(c)
-									}
-								})
-							})
 						})
 					})
 				})
-				footer := "设置会立即生效"
-				if a.settingsTab == 2 {
-					footer = "模型设置保存后生效"
-				}
-				ui.Row(c).Height(34).Shrink(0).Padding(0, 16).Gap(7).AlignItems(ui.Center).
-					BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
-					ui.Box(c).Size(6, 6).Radius(3).Background(t.TextMuted)
-					ui.Text(c, footer).FontSize(11.5).TextColor(t.TextMuted)
-				})
 			})
+		})
+		footer := "设置会立即生效"
+		if a.settingsTab == 2 {
+			footer = "模型设置保存后生效"
+		}
+		ui.Row(c).Height(34).Shrink(0).Padding(0, 16).Gap(7).AlignItems(ui.Center).
+			BorderWidth(1, 0, 0, 0).BorderColor(t.Border).Children(func() {
+			ui.Box(c).Size(6, 6).Radius(3).Background(t.TextMuted)
+			ui.Text(c, footer).FontSize(11.5).TextColor(t.TextMuted)
+		})
 	})
 }
 
@@ -2173,8 +2288,16 @@ func (a *App) location() string {
 }
 
 func (a *App) openSettings() {
-	a.settingsDrag = ui.Point{}
 	a.settingsOpen = true
+	// The window comes up after this frame, not in the middle of building
+	// it: raising a native window is not something a build pass should be
+	// interrupted by. Headless tests have no window; the show is a no-op
+	// there, so it runs here directly.
+	if a.win != nil {
+		a.win.Update(a.showSettingsWindow)
+	} else {
+		a.showSettingsWindow()
+	}
 }
 
 // panelTargetWidth 是面板的默认宽度，也是双击边缘恢复到的宽度。四个模块
@@ -2326,5 +2449,13 @@ func (a *App) updateTitle() {
 func (a *App) invalidate() {
 	if a.win != nil {
 		a.win.Invalidate()
+	}
+	// The settings and rename windows draw the app's state too; when they
+	// are up, their next frame draws it as it now stands.
+	if a.settingsWin != nil {
+		a.settingsWin.Invalidate()
+	}
+	if a.renameWin != nil {
+		a.renameWin.Invalidate()
 	}
 }

@@ -9,7 +9,7 @@ import (
 func TestSettingsDialog(t *testing.T) {
 	a := New()
 	a.openSettings()
-	tt := ui.NewTester(a.View, 1200, 800)
+	tt := ui.NewTester(a.settingsWindowView, settingsWinW, settingsWinH)
 	tt.Frame()
 	for _, want := range []string{"设置", "主题", "排版", "浅色", "深色"} {
 		if !tt.HasText(want) {

@@ -16,7 +16,7 @@ func TestSettingMuseAsDefaultReportsImmediateFailure(t *testing.T) {
 		return errors.New("没有可交给系统的应用包")
 	}
 	a.openSettings()
-	tt := ui.NewTester(a.View, 1200, 800)
+	tt := ui.NewTester(a.settingsWindowView, settingsWinW, settingsWinH)
 	tt.Frame()
 
 	if err := tt.Click("设为默认"); err != nil {

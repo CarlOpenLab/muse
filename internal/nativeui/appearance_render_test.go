@@ -67,7 +67,7 @@ func TestCardBackgroundTracksOpacity(t *testing.T) {
 func TestSettingsShowAppearanceRows(t *testing.T) {
 	a := New()
 	a.openSettings()
-	tt := ui.NewTester(a.View, 1200, 800)
+	tt := ui.NewTester(a.settingsWindowView, settingsWinW, settingsWinH)
 	tt.Frame()
 	if err := tt.Click("外观"); err != nil {
 		t.Fatalf("open appearance page: %v", err)

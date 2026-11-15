@@ -10,6 +10,7 @@ package nativeui
 import (
 	"runtime"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -47,29 +48,49 @@ func (a *App) windowControls(c *ui.Context) {
 // windowButtons draws minimize, maximize or restore and close at the right
 // end of the editor header's line, over the card it sits on.
 func (a *App) windowButtons(c *ui.Context) {
-	win := a.win
+	if a.win == nil {
+		return
+	}
+	a.windowButtonsFor(c, a.win)
+}
+
+// windowButtonsFor floats the three controls acting on the window given,
+// positioned for the editor header's line. The settings window's header
+// draws its own inline, at the right end of its top bar — that is what makes
+// the settings window a window of the app's rather than a page that merely
+// looks like one.
+func (a *App) windowButtonsFor(c *ui.Context, win *mygo.Window) {
 	row := ui.Row(c).Key("window-controls").Absolute().
 		Right(windowButtonRight).
 		Top(canvasPadding + cardBorder + (editorHeaderH-windowButtonH)/2).
 		Height(windowButtonH).Gap(windowButtonGap).AlignItems(ui.Center)
 	row.Children(func() {
-		windowButton(c, "window-minimize", iconWindowMinimize, "最小化", false, false, win.Minimize)
-
-		maximized := win.IsMaximized()
-		icon, label := iconWindowMaximize, "最大化"
-		if maximized {
-			icon, label = iconWindowRestore, "向下还原"
-		}
-		windowButton(c, "window-maximize", icon, label, false, true, func() {
-			if maximized {
-				win.Unmaximize()
-			} else {
-				win.Maximize()
-			}
-		})
-
-		windowButton(c, "window-close", iconClose, "关闭", true, false, win.Close)
+		windowButtonControls(c, win)
 	})
+}
+
+// windowButtonControls draws the three glyphs themselves — minimize, maximize
+// or restore, and close — into whatever row is building, acting on win.
+func windowButtonControls(c *ui.Context, win *mygo.Window) {
+	if win == nil {
+		return
+	}
+	windowButton(c, "window-minimize", iconWindowMinimize, "最小化", false, false, win.Minimize)
+
+	maximized := win.IsMaximized()
+	icon, label := iconWindowMaximize, "最大化"
+	if maximized {
+		icon, label = iconWindowRestore, "向下还原"
+	}
+	windowButton(c, "window-maximize", icon, label, false, true, func() {
+		if maximized {
+			win.Unmaximize()
+		} else {
+			win.Maximize()
+		}
+	})
+
+	windowButton(c, "window-close", iconClose, "关闭", true, false, win.Close)
 }
 
 // windowButton is one of the window's buttons on Windows and Linux: a quiet

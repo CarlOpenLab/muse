@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## Features / 新功能
+
+- Settings and rename live in windows of their own now, framed exactly as the main window is: the system drags them anywhere on the screen, the document stays whole behind them, the settings header carries the window's own controls, and every way out of either dialog funnels into one answer — the ✕, Escape, and the system's close. A dialog that used to be a layer of the page could never leave the page's window; a window of its own has no such edge. / 设置与重命名搬进了自己的窗口，边框与主窗口完全同一套：系统把它们拖到屏幕任何位置，文档整个留在身后，设置标题栏带着窗口自己的三颗控件，两个弹窗的所有离开路汇成同一个回答——✕、Escape、系统的关闭。以前弹窗是页面里的一层，永远画不出页面的窗口；是自己的窗口，就没有这条边。
+
 ## 0.6.0 — 2026-11-16
 
 ### Features / 新功能

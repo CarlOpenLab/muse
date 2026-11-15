@@ -170,6 +170,12 @@ func (a *App) openWindow() {
 	a.win.Focus()
 	mygo.App.Focus()
 
+	// MUSE_SETTINGS=1 asks for the settings window at startup: it opens once
+	// the main window exists to be its parent.
+	if a.settingsOpen {
+		a.showSettingsWindow()
+	}
+
 	if path := os.Getenv("MUSE_CAPTURE"); path != "" {
 		go func() {
 			delay := 1200 * time.Millisecond

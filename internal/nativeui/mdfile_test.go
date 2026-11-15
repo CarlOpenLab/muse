@@ -24,7 +24,7 @@ func TestSettingsShowsWhereTheMarkdownDefaultLives(t *testing.T) {
 	a := New()
 	a.openPathNow(p)
 	a.openSettings()
-	tt := ui.NewTester(a.View, 1200, 800)
+	tt := ui.NewTester(a.settingsWindowView, settingsWinW, settingsWinH)
 	tt.Frame()
 	if !tt.HasText("Markdown 默认打开方式") {
 		t.Fatalf("the settings page does not name the markdown default; texts = %q", tt.Texts())

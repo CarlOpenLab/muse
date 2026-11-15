@@ -30,15 +30,19 @@ func TestHeaderRenamesStandaloneDocumentAndSavesToNewPath(t *testing.T) {
 	if err := tt.Click("重命名当前文档"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	tt.Frame()
-	if !a.renameOpen || a.renameValue != "原名" || !tt.Focused("新名称") {
-		t.Fatalf("rename dialog not ready: open=%v value=%q focus=%v", a.renameOpen, a.renameValue, tt.Focused("新名称"))
+	// The rename dialog is a window of its own now: the header button opens
+	// it from the page, and the field, the typing and the answer live in the
+	// little window's view.
+	rw := ui.NewTester(a.renameWindowView, renameWinW, renameWinH)
+	rw.Frame()
+	rw.Frame()
+	if !a.renameOpen || a.renameValue != "原名" || !rw.Focused("新名称") {
+		t.Fatalf("rename dialog not ready: open=%v value=%q focus=%v", a.renameOpen, a.renameValue, rw.Focused("新名称"))
 	}
-	tt.Key(ui.Cmd, ui.KeyA)
-	tt.Type("新名称")
-	tt.Key(0, ui.KeyEnter)
-	tt.Frame()
+	rw.Key(ui.Cmd, ui.KeyA)
+	rw.Type("新名称")
+	rw.Key(0, ui.KeyEnter)
+	rw.Frame()
 	next := filepath.Join(dir, "新名称.md")
 	if a.renameOpen || a.path != next || a.selectedPath != next {
 		t.Fatalf("rename did not follow the document: open=%v path=%q selection=%q error=%q", a.renameOpen, a.path, a.selectedPath, a.renameError)
@@ -131,18 +135,21 @@ func TestHeaderNameCancelAndEscapeLeaveFileUnchanged(t *testing.T) {
 	a.applyOpen(path, "# 标题")
 	tt := ui.NewTester(a.View, 1200, 800)
 	tt.Frame()
+	// 取消与 Escape 都是回答，落在改名窗口自己的视图里。
+	rw := ui.NewTester(a.renameWindowView, renameWinW, renameWinH)
 	for _, cancel := range []bool{true, false} {
 		a.beginRename(path)
 		tt.Frame()
-		tt.Frame()
+		rw.Frame()
+		rw.Frame()
 		if cancel {
-			if err := tt.Click("取消"); err != nil {
+			if err := rw.Click("取消"); err != nil {
 				t.Fatal(err)
 			}
 		} else {
-			tt.Key(0, ui.KeyEscape)
+			rw.Key(0, ui.KeyEscape)
 		}
-		tt.Frame()
+		rw.Frame()
 		if a.renameOpen || a.path != path {
 			t.Fatalf("cancel changed document: open=%v path=%q", a.renameOpen, a.path)
 		}
