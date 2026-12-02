@@ -45,9 +45,10 @@ var (
 		`<path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>`)
 	iconClose          = lucide(`<path d="M18 6 6 18"/><path d="m6 6 12 12"/>`)
 	iconWindowMinimize = lucide(`<path d="M5 12h14"/>`)
-	iconWindowMaximize = lucide(`<rect width="14" height="14" x="5" y="5" rx="2"/>`)
-	iconWindowRestore  = lucide(`<rect width="10" height="10" x="9" y="9" rx="1.5"/>` +
-		`<path d="M6 15H5.5A1.5 1.5 0 0 1 4 13.5v-8A1.5 1.5 0 0 1 5.5 4h8A1.5 1.5 0 0 1 15 5.5V6"/>`)
+	iconWindowMaximize = lucide(`<path d="M15 3h6v6"/><path d="m21 3-7 7"/>` +
+		`<path d="m3 21 7-7"/><path d="M9 21H3v-6"/>`)
+	iconWindowRestore = lucide(`<path d="m14 10 7-7"/><path d="M20 10h-6V4"/>` +
+		`<path d="m3 21 7-7"/><path d="M4 14h6v6"/>`)
 	iconChevron        = lucide(`<path d="m9 18 6-6-6-6"/>`)
 	iconChevronDown    = lucide(`<path d="m6 9 6 6 6-6"/>`)
 	iconPanelLeftClose = lucide(`<rect width="18" height="18" x="3" y="3" rx="2"/>` +
