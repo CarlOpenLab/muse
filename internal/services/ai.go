@@ -2,7 +2,7 @@
 // 密钥只进 Go 进程网络层，不暴露给渲染进程。
 //
 //	AI.TestConnection  请求 { baseUrl, apiKey } -> { ok, status?, message }
-//	AI.ChatStream      发起 OpenAI 兼容流式对话，SSE 块经事件转发给渲染进程
+//	AI.ChatStreamWith  发起 OpenAI 兼容流式对话，SSE 块经 ChatSink 交给调用方
 //	AI.ChatAbort       中止指定 requestId 的上游请求
 //	AI.WebSearch       Brave Search API 联网搜索 -> { ok, results?, message? }
 //
@@ -233,25 +233,8 @@ func (a *AI) ListModels(req TestConnRequest) ModelsResult {
 		Message: fmt.Sprintf("联通成功，获取 %d 个模型", len(models))}, Models: models}
 }
 
-// ChatStream 发起流式对话：POST {baseUrl}/chat/completions（stream: true），
-// 按 SSE 事件边界（\n\n）切块后经 ai:chat-chunk 转发；渲染进程负责拼回流。
-// 方法与 Electron 版语义一致：调用在整个流结束后才返回。
-func (a *AI) ChatStream(req ChatStreamRequest) ChatResult {
-	return a.ChatStreamWith(req, ChatSink{
-		Chunk: func(chunk string) {
-			_ = EvChatChunk.Broadcast(map[string]any{"requestId": req.RequestID, "chunk": chunk})
-		},
-		End: func() {
-			_ = EvChatEnd.Broadcast(map[string]any{"requestId": req.RequestID})
-		},
-		Error: func(message string) {
-			_ = EvChatError.Broadcast(map[string]any{"requestId": req.RequestID, "message": message})
-		},
-	})
-}
-
-// ChatStreamWith is ChatStream without the web event bus: the caller gets the
-// raw SSE chunks, end and error through sink.
+// ChatStreamWith runs a streamed chat completion and hands the caller the raw
+// SSE chunks, end and error through sink.
 func (a *AI) ChatStreamWith(req ChatStreamRequest, sink ChatSink) ChatResult {
 	requestID := req.RequestID
 	baseURL := normalizeBaseURL(req.BaseURL)

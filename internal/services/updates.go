@@ -5,6 +5,10 @@ import (
 	"github.com/egoist/mygo/plugins/updater"
 )
 
+// App is the application-level service the native UI talks to. The
+// WebView-era RPC surface it used to carry is gone with the web renderer.
+type App struct{}
+
 type UpdatePreferences struct {
 	Version            string `json:"version"`
 	Enabled            bool   `json:"enabled"`
